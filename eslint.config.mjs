@@ -11,6 +11,7 @@ const compat = new FlatCompat({
 
 const eslintConfig = [
   ...compat.extends("next/core-web-vitals", "next/typescript"),
+  { rules: { "@typescript-eslint/no-explicit-any": "warn", "@next/next/no-html-link-for-pages": "off" } },
   {
     ignores: [
       "node_modules/**",
