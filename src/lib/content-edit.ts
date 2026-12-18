@@ -96,3 +96,9 @@ export const pick = (edits: Edits | undefined, key: string, dflt: string) => {
   const v = edits?.[key];
   return v !== undefined && v !== '' ? v : dflt;
 };
+
+/** Small icons and partner logos are part of the design, not content: they stay out of the page editor. */
+export const isDesignImage = (src: string) => /\/assets\/(icons|partners)\//.test(src) || /\.svg(\?|$)/i.test(src);
+
+/** Fields shown in the dashboard editor (texts + real photos). */
+export const editorFields = (html: string) => scanFields(html).filter((f) => f.kind === 'text' || !isDesignImage(f.value));

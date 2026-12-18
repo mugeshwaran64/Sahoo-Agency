@@ -161,14 +161,14 @@ export async function disconnectInstagram() {
 export async function savePage(path: string, fd: FormData) {
   const { db } = await requireAdmin();
   const { editPage } = await import('@/lib/edit-pages');
-  const { scanFields } = await import('@/lib/content-edit');
+  const { editorFields } = await import('@/lib/content-edit');
   const page = editPage(path);
   if (!page) throw new Error('Unknown page');
   const norm = (v: string) => v.replace(/\r\n/g, '\n').replace(/[ \t]+/g, ' ').trim();
 
   const edits: Record<string, string> = {};
   const fields = [
-    ...(page.html ? scanFields(page.html) : []).map((f) => ({ key: f.key, image: f.kind === 'image', value: f.value, long: false })),
+    ...(page.html ? editorFields(page.html) : []).map((f) => ({ key: f.key, image: f.kind === 'image', value: f.value, long: false })),
     ...page.extras.map((x) => ({ key: x.key, image: false, value: x.value, long: !!x.long })),
   ];
   for (const f of fields) {

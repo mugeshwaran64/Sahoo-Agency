@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireAdmin } from '@/lib/admin-auth';
 import { EDIT_PAGES } from '@/lib/edit-pages';
-import { scanFields } from '@/lib/content-edit';
+import { editorFields } from '@/lib/content-edit';
 import { savePage, resetPage } from '../../../actions';
 import PageEditor, { type EditorGroup } from '@/components/admin/PageEditor';
 
@@ -31,8 +31,16 @@ export default async function EditPageView({ params, searchParams }: { params: P
 
   const groups: EditorGroup[] = [];
   const add = (g: string) => { let x = groups.find((y) => y.name === g); if (!x) { x = { name: g, fields: [] }; groups.push(x); } return x; };
-  if (page.html) for (const f of scanFields(page.html)) {
-    add(f.group).fields.push({ key: f.key, label: TAG[f.tag] || 'Text', kind: f.kind, dflt: f.value, value: edits[f.key] ?? f.value, long: f.value.length > 90 });
+  if (page.html) {
+    const fields = editorFields(page.html);
+    // real photos first, together in one place; then the text, section by section
+    const photos = fields.filter((f) => f.kind === 'image');
+    if (photos.length) add('Photos on this page').fields.push(...photos.map((f, i) => ({
+      key: f.key, label: `Photo ${i + 1} · ${f.group}`, kind: f.kind, dflt: f.value, value: edits[f.key] ?? f.value, long: false,
+    })));
+    for (const f of fields.filter((x) => x.kind === 'text')) {
+      add(f.group).fields.push({ key: f.key, label: TAG[f.tag] || 'Text', kind: f.kind, dflt: f.value, value: edits[f.key] ?? f.value, long: f.value.length > 90 });
+    }
   }
   for (const x of page.extras) add(x.group).fields.push({ key: x.key, label: x.label, kind: 'text', dflt: x.value, value: edits[x.key] ?? x.value, long: !!x.long });
 
