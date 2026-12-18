@@ -2,20 +2,19 @@ import '@/styles/site.css';
 import '@/styles/careers.css';
 import page from '@/content/page-careers';
 import SitePage from '@/components/SitePage';
-import { getJobs, getSettings } from '@/lib/data';
+import { applyEdits } from '@/lib/content-edit';
+import { getEdits, getJobs, getSettings } from '@/lib/data';
 import { fill, jobRows } from '@/lib/render';
 import { pageMetadata } from '@/lib/seo';
+import { pageSeo } from '@/lib/edit-pages';
 
 export const revalidate = 300;
 
-export const generateMetadata = () => pageMetadata('/careers', {
-  title: 'Careers at SAHOO Ventures | Remote Shopify, React & Design Jobs',
-  description: 'Join a small, remote-first studio building Shopify stores, apps and brands for clients in India and abroad. See open roles and apply online.',
-});
+export const generateMetadata = () => pageMetadata('/careers', pageSeo('/careers'));
 
 export default async function CareersPage() {
-  const [s, jobs] = await Promise.all([getSettings(), getJobs()]);
-  const html = fill(page.main, s, { jobs: jobRows(jobs) });
+  const [s, jobs, e] = await Promise.all([getSettings(), getJobs(), getEdits('/careers')]);
+  const html = fill(applyEdits(page.main, e), s, { jobs: jobRows(jobs) });
   const ld = jobs.map((j) => ({
     '@context': 'https://schema.org', '@type': 'JobPosting', title: j.title, description: j.description,
     employmentType: /freelance/i.test(j.type) ? 'CONTRACTOR' : 'FULL_TIME', jobLocationType: 'TELECOMMUTE',

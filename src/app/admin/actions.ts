@@ -128,3 +128,77 @@ export async function disconnectInstagram() {
   revalidateTag('instagram'); refresh();
   redirect('/admin/settings?ig=off');
 }
+
+/* ---------- Pages: per-page text, images and Google (SEO) ---------- */
+export async function savePage(path: string, fd: FormData) {
+  const { db } = await requireAdmin();
+  const { editPage } = await import('@/lib/edit-pages');
+  const { scanFields } = await import('@/lib/content-edit');
+  const page = editPage(path);
+  if (!page) throw new Error('Unknown page');
+  const norm = (v: string) => v.replace(/\r\n/g, '\n').replace(/[ \t]+/g, ' ').trim();
+
+  const edits: Record<string, string> = {};
+  const fields = [
+    ...(page.html ? scanFields(page.html) : []).map((f) => ({ key: f.key, image: f.kind === 'image', value: f.value, long: false })),
+    ...page.extras.map((x) => ({ key: x.key, image: false, value: x.value, long: !!x.long })),
+  ];
+  for (const f of fields) {
+    if (f.image) {
+      const file = fd.get(`f:${f.key}__file`);
+      let v = String(fd.get(`f:${f.key}`) ?? '').trim();
+      if (file instanceof File && file.size > 0) v = await upload(db, file, 'pages');
+      if (v && v !== f.value && /^(https?:\/\/|\/)/i.test(v)) edits[f.key] = v;
+      continue;
+    }
+    const raw = fd.get(`f:${f.key}`);
+    if (raw === null) continue;
+    let v = String(raw).replace(/\r\n/g, '\n');
+    v = f.long ? v.split('\n').map((l) => l.trim()).join('\n').trim() : v.replace(/\s+/g, ' ');
+    // keep the spacing around inline words (e.g. "What you " + red "get.")
+    const lead = /^\s/.test(f.value) ? ' ' : '', trail = /\s$/.test(f.value) ? ' ' : '';
+    const val = f.long ? v : lead + v.trim() + trail;
+    if (v.trim() && norm(val) !== norm(f.value)) edits[f.key] = val;
+  }
+
+  const { data: cur } = await db.from('settings').select('data').eq('id', 1).maybeSingle();
+  const data: Record<string, any> = { ...(cur?.data || {}) };
+  const content = { ...(data.content || {}) };
+  if (Object.keys(edits).length) content[path] = edits; else delete content[path];
+  data.content = content;
+  const { error } = await db.from('settings').upsert({ id: 1, data, updated_at: new Date().toISOString() });
+  if (error) throw new Error(error.message);
+
+  if (path !== '*') {
+    const title = String(fd.get('seo_title') || '').trim();
+    const description = String(fd.get('seo_description') || '').trim();
+    let og = String(fd.get('seo_og') || '').trim();
+    const file = fd.get('seo_og__file');
+    if (file instanceof File && file.size > 0) og = await upload(db, file, 'seo');
+    const custom = (title && title !== page.seo.title) || (description && description !== page.seo.description) || og;
+    if (custom) {
+      const { error: e2 } = await db.from('page_seo').upsert({
+        path, title: title && title !== page.seo.title ? title : null,
+        description: description && description !== page.seo.description ? description : null,
+        og_image: og || null, updated_at: new Date().toISOString(),
+      });
+      if (e2) throw new Error(e2.message);
+    } else await db.from('page_seo').delete().eq('path', path);
+  }
+  refresh();
+  const slug = path === '/' ? 'home' : path === '*' ? 'global' : path.slice(1);
+  redirect(`/admin/pages/${slug}?saved=1`);
+}
+
+export async function resetPage(path: string) {
+  const { db } = await requireAdmin();
+  const { data: cur } = await db.from('settings').select('data').eq('id', 1).maybeSingle();
+  const data: Record<string, any> = { ...(cur?.data || {}) };
+  const content = { ...(data.content || {}) };
+  delete content[path];
+  data.content = content;
+  await db.from('settings').upsert({ id: 1, data, updated_at: new Date().toISOString() });
+  refresh();
+  const slug = path === '/' ? 'home' : path === '*' ? 'global' : path.slice(1);
+  redirect(`/admin/pages/${slug}?reset=1`);
+}

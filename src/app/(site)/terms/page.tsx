@@ -3,13 +3,11 @@ import '../legal.css';
 import Legal from '@/components/Legal';
 import { getSettings } from '@/lib/data';
 import { pageMetadata } from '@/lib/seo';
+import { pageSeo } from '@/lib/edit-pages';
 
 export const revalidate = 3600;
 
-export const generateMetadata = () => pageMetadata('/terms', {
-  title: 'Terms of Service | SAHOO Ventures',
-  description: 'The terms that apply when you use the SAHOO Ventures website or work with us on a Shopify, app, brand or marketing project.',
-});
+export const generateMetadata = () => pageMetadata('/terms', pageSeo('/terms'));
 
 export default async function Terms() {
   const s = await getSettings();

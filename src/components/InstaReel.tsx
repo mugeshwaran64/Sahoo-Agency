@@ -1,8 +1,9 @@
 import type { InstaPost, Settings } from '@/lib/types';
 import { Icon } from './Chrome';
+import { pick, type Edits } from '@/lib/content-edit';
 
 /** Instagram posts (managed in /admin/instagram) as a smooth, auto-gliding row. Hidden when there are no posts. */
-export default function InstaReel({ posts, s }: { posts: InstaPost[]; s: Settings }) {
+export default function InstaReel({ posts, s, e }: { posts: InstaPost[]; s: Settings; e?: Edits }) {
   if (!posts.length) return null;
   const handle = s.instagram?.match(/instagram\.com\/([^/?#]+)/i)?.[1];
   const loop = posts.length >= 4; // duplicate the list so the glide can wrap seamlessly
@@ -10,7 +11,7 @@ export default function InstaReel({ posts, s }: { posts: InstaPost[]; s: Setting
   return (
     <section className="ig wrap sec" aria-labelledby="ig-title">
       <div className="ig-head">
-        <h2 id="ig-title" className="h2 rv">Inside the <em>studio.</em></h2>
+        <h2 id="ig-title" className="h2 rv">{pick(e, 'ig.h.a', 'Inside the ')}<em>{pick(e, 'ig.h.b', 'studio.')}</em></h2>
         <div className="ig-acts">
           <button type="button" className="ig-arw" data-dir="-1" aria-label="Previous posts">‹</button>
           <button type="button" className="ig-arw" data-dir="1" aria-label="Next posts">›</button>

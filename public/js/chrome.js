@@ -25,13 +25,20 @@
   }
 
   /* ---- Header: hide on scroll down, show on scroll up ---- */
-  let lastY = scrollY, ticking = false;
+  // Distance-based: hide after ~56px of steady downward scroll, show after ~24px up.
+  // (Comparing frame-to-frame deltas made it flicker on slow scrolls and trackpads.)
+  let lastY = Math.max(0, scrollY), acc = 0, hidden = false, ticking = false;
+  const setHidden = v => { if (v !== hidden){ hidden = v; hd.classList.toggle('is-hidden', v); } };
   const onScroll = () => {
     ticking = false;
-    const y = scrollY, menuOpen = document.body.classList.contains('menu-open');
+    const y = Math.max(0, scrollY), d = y - lastY;
+    lastY = y;
     hd.classList.toggle('is-scrolled', y > 8);
-    if (!menuOpen) hd.classList.toggle('is-hidden', y > 320 && y > lastY + 4);
-    if (Math.abs(y - lastY) > 4) lastY = y;
+    if (document.body.classList.contains('menu-open') || y < 140){ acc = 0; setHidden(false); }
+    else if (d){
+      acc = (d > 0) === (acc > 0) ? acc + d : d;
+      if (acc > 56) setHidden(true); else if (acc < -24) setHidden(false);
+    }
     upTick();
   };
   addEventListener('scroll', () => { if (!ticking){ ticking = true; requestAnimationFrame(onScroll); } }, {passive:true});
@@ -44,7 +51,7 @@
     btn.setAttribute('aria-expanded', open);
     btn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
     $('.hd-menu-t', btn).textContent = open ? 'Close' : 'Menu';
-    if (open) hd.classList.remove('is-hidden'); else btn.focus({preventScroll:true});
+    if (open) setHidden(false); else btn.focus({preventScroll:true});
   };
   if (btn && sheet){
     btn.addEventListener('click', () => setMenu(!document.body.classList.contains('menu-open')));

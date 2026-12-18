@@ -2,6 +2,7 @@ import { cache } from 'react';
 import { publicClient } from './supabase';
 import { getInstagramFeed } from './instagram';
 import { seedSettings, seedProjects, seedThemes, seedReviews, seedJobs } from './seed';
+import type { Edits } from './content-edit';
 import type { Settings, Project, Theme, Review, Job, PageSeo, InstaPost } from './types';
 
 async function list<T>(table: string, fallback: T[]): Promise<T[]> {
@@ -12,12 +13,27 @@ async function list<T>(table: string, fallback: T[]): Promise<T[]> {
   return (data as T[]) ?? fallback;
 }
 
-export const getSettings = cache(async (): Promise<Settings> => {
+/** The settings row (brand settings + page content edits), read once per request. */
+const settingsRow = cache(async (): Promise<Record<string, any> | null> => {
   const db = publicClient();
-  if (!db) return seedSettings;
+  if (!db) return null;
   const { data, error } = await db.from('settings').select('data').eq('id', 1).maybeSingle();
-  if (error || !data) return seedSettings;
-  return sanitize({ ...seedSettings, ...(data.data as Partial<Settings>) });
+  if (error || !data) return null;
+  return (data.data as Record<string, any>) || null;
+});
+
+export const getSettings = cache(async (): Promise<Settings> => {
+  const row = await settingsRow();
+  if (!row) return seedSettings;
+  const { content: _content, ...rest } = row; // eslint-disable-line @typescript-eslint/no-unused-vars
+  return sanitize({ ...seedSettings, ...(rest as Partial<Settings>) });
+});
+
+/** Text/image edits made in Dashboard -> Pages, for one page path ('*' = header & footer). */
+export const getEdits = cache(async (path: string): Promise<Edits> => {
+  const row = await settingsRow();
+  const all = (row?.content || {}) as Record<string, Edits>;
+  return all[path] || {};
 });
 
 /** IDs end up inside inline scripts, so only allow their real formats. */

@@ -1,17 +1,11 @@
 import type { Settings } from '@/lib/types';
 import { formatPhone } from '@/lib/render';
+import { pick, type Edits } from '@/lib/content-edit';
+import { NAV_ITEMS, FOOTER_COLS } from '@/lib/nav';
 
 /* Site header + footer, shared by every public page. Plain <a> tags on purpose:
    each page boots its own scripts, so full page loads keep them predictable. */
 
-export const NAV: [string, string][] = [
-  ['/services', 'Services'], ['/products', 'Products'], ['/themes', 'Themes'], ['/brand-identity', 'Branding'],
-  ['/stack', 'Stack'], ['/about', 'About'], ['/careers', 'Careers'],
-];
-const MOBILE_NAV: [string, string][] = [
-  ['/services', 'Services'], ['/products', 'Products'], ['/themes', 'Shopify themes'], ['/brand-identity', 'Brand identity'],
-  ['/stack', 'Which platform?'], ['/about', 'About us'], ['/careers', 'Careers'], ['/contact', 'Contact'],
-];
 
 const Arrow = () => (
   <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5.5 4H12v6.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -86,8 +80,10 @@ function Logo({ s }: { s: Settings }) {
 
 const waLink = (s: Settings) => `https://wa.me/${s.whatsapp.replace(/\D/g, '')}`;
 
-export function Header({ s, active }: { s: Settings; active?: string }) {
+export function Header({ s, active, e }: { s: Settings; active?: string; e?: Edits }) {
   const wa = waLink(s);
+  const t = (k: string, d: string) => pick(e, k, d);
+  const mobile: [string, string][] = [...NAV_ITEMS.map(([h, , m]): [string, string] => [h, t(`mnav${h}`, m)]), ['/contact', t('mnav/contact', 'Contact')]];
   const cur = (href: string) => (active === href ? { 'aria-current': 'page' as const } : {});
   return (
     <header className="hd" id="hd">
@@ -95,12 +91,12 @@ export function Header({ s, active }: { s: Settings; active?: string }) {
         <Logo s={s} />
         <nav className="hd-nav" aria-label="Primary">
           <span className="hd-pill" aria-hidden="true" />
-          {NAV.map(([href, label]) => <a key={href} href={href} {...cur(href)}>{label}</a>)}
+          {NAV_ITEMS.map(([href, label]) => <a key={href} href={href} {...cur(href)}>{t(`nav${href}`, label)}</a>)}
         </nav>
         <div className="hd-r">
           <a href={wa} className="hd-wa" target="_blank" rel="noopener" aria-label="Chat on WhatsApp" data-track="whatsapp_click">{Icon.wa}</a>
           <a href="/contact" className="cta hd-cta" {...cur('/contact')}>
-            <span className="roll"><span>Let&rsquo;s Talk</span><span>Let&rsquo;s Talk</span></span>
+            <span className="roll"><span>{t('hd.cta', 'Let\u2019s Talk')}</span><span>{t('hd.cta', 'Let\u2019s Talk')}</span></span>
             <span className="cta-icon" aria-hidden="true"><svg><use href="#ne" /></svg><svg><use href="#ne" /></svg></span>
           </a>
           <button className="hd-menu" type="button" aria-expanded="false" aria-controls="mnav" aria-label="Open menu">
@@ -111,12 +107,12 @@ export function Header({ s, active }: { s: Settings; active?: string }) {
 
       <div className="mnav" id="mnav" aria-label="Menu" role="dialog" aria-modal="true">
         <nav className="mnav-links" aria-label="Mobile">
-          {MOBILE_NAV.map(([href, label], i) => (
+          {mobile.map(([href, label], i) => (
             <a key={href} href={href} style={{ '--i': i } as React.CSSProperties} {...cur(href)}><span>{label}</span><Arrow /></a>
           ))}
         </nav>
         <div className="mnav-foot">
-          <a href="/contact" className="mnav-cta">Start a project <Arrow /></a>
+          <a href="/contact" className="mnav-cta">{t('mn.cta', 'Start a project')} <Arrow /></a>
           <div className="mnav-quick">
             <a href={wa} target="_blank" rel="noopener" data-track="whatsapp_click">{Icon.wa}WhatsApp</a>
             <a href={`tel:+${s.whatsapp}`} data-track="call_click">{Icon.phone}Call</a>
@@ -129,14 +125,9 @@ export function Header({ s, active }: { s: Settings; active?: string }) {
   );
 }
 
-const FT_COLS: [string, [string, string][]][] = [
-  ['Explore', [['/services', 'Services'], ['/products', 'Products'], ['/themes', 'Shopify themes'], ['/brand-identity', 'Brand identity'], ['/stack', 'Which platform?']]],
-  ['Company', [['/about', 'About us'], ['/careers', 'Careers'], ['/contact', 'Contact'], ['/#work', 'Our work']]],
-  ['Legal', [['/privacy', 'Privacy policy'], ['/terms', 'Terms of service']]],
-];
-
-export function Footer({ s }: { s: Settings }) {
+export function Footer({ s, e }: { s: Settings; e?: Edits }) {
   const wa = waLink(s);
+  const t = (k: string, d: string) => pick(e, k, d);
   return (
     <footer className="sf" id="footer">
       <div className="sf-top">
@@ -149,20 +140,20 @@ export function Footer({ s }: { s: Settings }) {
           </ul>
           <Social s={s} wa={wa} />
         </div>
-        {FT_COLS.map(([title, links]) => (
+        {FOOTER_COLS.map(([title, links], i) => (
           <details className="sf-col" key={title} open>
-            <summary>{title}<i aria-hidden="true" /></summary>
-            <div>{links.map(([href, label]) => <a key={href} href={href}>{label}</a>)}</div>
+            <summary>{t(`ft.col.${i}`, title)}<i aria-hidden="true" /></summary>
+            <div>{links.map(([href, label]) => <a key={href} href={href}>{t(`ft${href}`, label)}</a>)}</div>
           </details>
         ))}
         <a href="/contact" className="sf-card">
-          <b>Got a project in mind?</b>
-          <span>Let&rsquo;s talk <i aria-hidden="true"><Arrow /></i></span>
+          <b>{t('ft.card', 'Got a project in mind?')}</b>
+          <span>{t('ft.card.go', 'Let\u2019s talk')} <i aria-hidden="true"><Arrow /></i></span>
         </a>
       </div>
       <div className="sf-bot">
         <span>&copy; {new Date().getFullYear()} {s.brand_name}</span>
-        <span className="sf-clock" id="ftClock"><i aria-hidden="true" />Bengaluru <b id="ftTime">--:--</b> <em id="ftState">IST</em></span>
+        <span className="sf-clock" id="ftClock"><i aria-hidden="true" />{t('ft.city', 'Bengaluru')} <b id="ftTime">--:--</b> <em id="ftState">IST</em></span>
         <a href="#top" className="sf-up" id="ftUp">Back to top <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg></a>
       </div>
     </footer>

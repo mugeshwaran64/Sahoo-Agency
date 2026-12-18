@@ -3,13 +3,11 @@ import '../legal.css';
 import Legal from '@/components/Legal';
 import { getSettings } from '@/lib/data';
 import { pageMetadata } from '@/lib/seo';
+import { pageSeo } from '@/lib/edit-pages';
 
 export const revalidate = 3600;
 
-export const generateMetadata = () => pageMetadata('/privacy', {
-  title: 'Privacy Policy | SAHOO Ventures',
-  description: 'How SAHOO Ventures collects, uses and protects the details you share through our website, contact form and job applications.',
-});
+export const generateMetadata = () => pageMetadata('/privacy', pageSeo('/privacy'));
 
 export default async function Privacy() {
   const s = await getSettings();

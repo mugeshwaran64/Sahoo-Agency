@@ -10,7 +10,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  experimental: { cpus: 1, workerThreads: false },
+  experimental: { cpus: 1, workerThreads: false, serverActions: { bodySizeLimit: '10mb' } },
   compress: true,
   images: { formats: ['image/avif', 'image/webp'], remotePatterns: [{ protocol: 'https', hostname: '*.supabase.co' }] },
   async headers() {
