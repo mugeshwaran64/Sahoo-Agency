@@ -22,12 +22,6 @@ const GROUPS: { h: string; fields: Field[] }[] = [
     { name: 'default_description', label: 'Default meta description (140–160 chars)', type: 'textarea', wide: true },
     { name: 'og_image', label: 'Default share image (1200×630)', type: 'image' },
   ] },
-  { h: 'Google & Meta', fields: [
-    { name: 'gsc_verification', label: 'Google Search Console code', type: 'text', help: 'Only the content="…" value of the HTML tag method' },
-    { name: 'ga_id', label: 'Google Analytics 4 ID', type: 'text', help: 'G-XXXXXXXXXX' },
-    { name: 'gtm_id', label: 'Google Tag Manager ID (optional)', type: 'text', help: 'GTM-XXXXXXX' },
-    { name: 'meta_pixel_id', label: 'Meta Pixel ID', type: 'text', help: 'Numbers only. Tracks PageView + Lead events.' },
-  ] },
   { h: 'Social links', fields: [
     { name: 'instagram', label: 'Instagram URL', type: 'url' },
     { name: 'linkedin', label: 'LinkedIn URL', type: 'url' },
@@ -45,7 +39,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const s = { ...seedSettings, ...(data?.data || {}) } as Record<string, any>;
   return (
     <>
-      <div className="ad-top"><div><h1>Brand &amp; contact</h1><p>Logo, contact details, SEO defaults and tracking for the whole website.</p></div></div>
+      <div className="ad-top"><div><h1>Brand &amp; contact</h1><p>Logo, contact details, social links and SEO defaults. Tracking codes live in <a href="/admin/marketing" style={{ color: 'var(--red)', fontWeight: 700 }}>Google &amp; marketing</a>.</p></div></div>
       {saved && <div className="flash">Saved. The whole website now uses these settings.</div>}
       <form className="card frm" action={saveSettings}>
         {GROUPS.map((g) => [<div className="sec-h" key={g.h}>{g.h}</div>, ...g.fields.map((f) => <FieldInput key={f.name} f={f} value={s[f.name]} />)])}

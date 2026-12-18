@@ -1,5 +1,5 @@
 import type { Settings } from '@/lib/types';
-import { formatPhone } from '@/lib/render';
+import { formatPhone, relinkHref } from '@/lib/render';
 import { pick, type Edits } from '@/lib/content-edit';
 import { NAV_ITEMS, FOOTER_COLS } from '@/lib/nav';
 
@@ -80,7 +80,8 @@ function Logo({ s }: { s: Settings }) {
 
 const waLink = (s: Settings) => `https://wa.me/${s.whatsapp.replace(/\D/g, '')}`;
 
-export function Header({ s, active, e }: { s: Settings; active?: string; e?: Edits }) {
+export function Header({ s, active, e, urls = {} }: { s: Settings; active?: string; e?: Edits; urls?: Record<string, string> }) {
+  const L = (h: string) => relinkHref(h, urls);
   const wa = waLink(s);
   const t = (k: string, d: string) => pick(e, k, d);
   const mobile: [string, string][] = [...NAV_ITEMS.map(([h, , m]): [string, string] => [h, t(`mnav${h}`, m)]), ['/contact', t('mnav/contact', 'Contact')]];
@@ -91,11 +92,11 @@ export function Header({ s, active, e }: { s: Settings; active?: string; e?: Edi
         <Logo s={s} />
         <nav className="hd-nav" aria-label="Primary">
           <span className="hd-pill" aria-hidden="true" />
-          {NAV_ITEMS.map(([href, label]) => <a key={href} href={href} {...cur(href)}>{t(`nav${href}`, label)}</a>)}
+          {NAV_ITEMS.map(([href, label]) => <a key={href} href={L(href)} {...cur(href)}>{t(`nav${href}`, label)}</a>)}
         </nav>
         <div className="hd-r">
           <a href={wa} className="hd-wa" target="_blank" rel="noopener" aria-label="Chat on WhatsApp" data-track="whatsapp_click">{Icon.wa}</a>
-          <a href="/contact" className="cta hd-cta" {...cur('/contact')}>
+          <a href={L('/contact')} className="cta hd-cta" {...cur('/contact')}>
             <span className="roll"><span>{t('hd.cta', 'Let\u2019s Talk')}</span><span>{t('hd.cta', 'Let\u2019s Talk')}</span></span>
             <span className="cta-icon" aria-hidden="true"><svg><use href="#ne" /></svg><svg><use href="#ne" /></svg></span>
           </a>
@@ -108,11 +109,11 @@ export function Header({ s, active, e }: { s: Settings; active?: string; e?: Edi
       <div className="mnav" id="mnav" aria-label="Menu" role="dialog" aria-modal="true">
         <nav className="mnav-links" aria-label="Mobile">
           {mobile.map(([href, label], i) => (
-            <a key={href} href={href} style={{ '--i': i } as React.CSSProperties} {...cur(href)}><span>{label}</span><Arrow /></a>
+            <a key={href} href={L(href)} style={{ '--i': i } as React.CSSProperties} {...cur(href)}><span>{label}</span><Arrow /></a>
           ))}
         </nav>
         <div className="mnav-foot">
-          <a href="/contact" className="mnav-cta">{t('mn.cta', 'Start a project')} <Arrow /></a>
+          <a href={L('/contact')} className="mnav-cta">{t('mn.cta', 'Start a project')} <Arrow /></a>
           <div className="mnav-quick">
             <a href={wa} target="_blank" rel="noopener" data-track="whatsapp_click">{Icon.wa}WhatsApp</a>
             <a href={`tel:+${s.whatsapp}`} data-track="call_click">{Icon.phone}Call</a>
@@ -125,7 +126,8 @@ export function Header({ s, active, e }: { s: Settings; active?: string; e?: Edi
   );
 }
 
-export function Footer({ s, e }: { s: Settings; e?: Edits }) {
+export function Footer({ s, e, urls = {} }: { s: Settings; e?: Edits; urls?: Record<string, string> }) {
+  const L = (h: string) => relinkHref(h, urls);
   const wa = waLink(s);
   const t = (k: string, d: string) => pick(e, k, d);
   return (
@@ -143,10 +145,10 @@ export function Footer({ s, e }: { s: Settings; e?: Edits }) {
         {FOOTER_COLS.map(([title, links], i) => (
           <details className="sf-col" key={title} open>
             <summary>{t(`ft.col.${i}`, title)}<i aria-hidden="true" /></summary>
-            <div>{links.map(([href, label]) => <a key={href} href={href}>{t(`ft${href}`, label)}</a>)}</div>
+            <div>{links.map(([href, label]) => <a key={href} href={L(href)}>{t(`ft${href}`, label)}</a>)}</div>
           </details>
         ))}
-        <a href="/contact" className="sf-card">
+        <a href={L('/contact')} className="sf-card">
           <b>{t('ft.card', 'Got a project in mind?')}</b>
           <span>{t('ft.card.go', 'Let\u2019s talk')} <i aria-hidden="true"><Arrow /></i></span>
         </a>

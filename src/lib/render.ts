@@ -106,3 +106,13 @@ export function sectionById(html: string, id: string) {
 export function promoteH1(section: string) {
   return section.replace(/<h2(\s[^>]*)?>/, '<h1$1>').replace(/<\/h2>/, '</h1>');
 }
+
+/** Point internal links at custom page URLs (Dashboard -> Pages -> URL handle). */
+export function relink(html: string, urls: Record<string, string>) {
+  if (!Object.keys(urls).length) return html;
+  return html.replace(/href="(\/[a-z0-9/-]*)(?=["?#])/g, (m, p: string) => (urls[p] ? `href="${urls[p]}` : m));
+}
+export const relinkHref = (href: string, urls: Record<string, string>) => {
+  const m = href.match(/^(\/[a-z0-9/-]*)(.*)$/);
+  return m && urls[m[1]] ? urls[m[1]] + m[2] : href;
+};

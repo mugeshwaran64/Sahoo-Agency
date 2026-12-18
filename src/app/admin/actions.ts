@@ -10,7 +10,8 @@ async function upload(db: Awaited<ReturnType<typeof requireAdmin>>['db'], file: 
   if (!IMG.includes(file.type)) throw new Error('Images must be PNG, JPG, WebP, SVG, GIF or ICO.');
   if (file.size > 8 * 1024 * 1024) throw new Error('Images must be under 8 MB.');
   const ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const path = `${folder}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
+  const base = file.name.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'image';
+  const path = `${folder}/${Date.now()}-${crypto.randomUUID().slice(0, 4)}-${base}.${ext}`;
   const { error } = await db.storage.from('media').upload(path, file, { contentType: file.type, cacheControl: '31536000' });
   if (error) throw new Error(error.message);
   return db.storage.from('media').getPublicUrl(path).data.publicUrl;
@@ -63,7 +64,34 @@ export async function togglePublished(entityKey: string, id: string, published: 
 }
 
 const SETTING_KEYS = ['brand_name', 'tagline', 'whatsapp', 'email', 'address', 'site_url', 'default_title', 'default_description',
-  'ga_id', 'gtm_id', 'meta_pixel_id', 'gsc_verification', 'instagram', 'linkedin', 'behance', 'facebook', 'youtube'] as const;
+  'instagram', 'linkedin', 'behance', 'facebook', 'youtube'] as const;
+
+/* ---------- Google & marketing connections ---------- */
+const MARKETING: Record<string, RegExp> = {
+  gsc_verification: /^[A-Za-z0-9_-]{10,100}$/, ga_id: /^G-[A-Z0-9]{4,16}$/, gtm_id: /^GTM-[A-Z0-9]{4,12}$/,
+  gads_id: /^AW-\d{6,14}$/, gads_lead_label: /^[A-Za-z0-9_-]{6,40}$/, meta_pixel_id: /^\d{8,20}$/,
+  fb_domain_verification: /^[a-z0-9]{20,40}$/, bing_verification: /^[A-Za-z0-9]{16,64}$/, clarity_id: /^[a-z0-9]{6,14}$/,
+};
+export async function saveMarketing(fd: FormData) {
+  const { db } = await requireAdmin();
+  const { data: cur } = await db.from('settings').select('data').eq('id', 1).maybeSingle();
+  const next: Record<string, unknown> = { ...(cur?.data || {}) };
+  const bad: string[] = [];
+  for (const [k, re] of Object.entries(MARKETING)) {
+    // people often paste the whole <meta …> tag: keep only the content value
+    let v = String(fd.get(k) ?? '').trim();
+    const m = v.match(/content=["']([^"']+)["']/i); if (m) v = m[1];
+    if (k === 'ga_id' || k === 'gtm_id' || k === 'gads_id') v = v.toUpperCase();
+    if (k === 'gads_lead_label' && v.includes('/')) v = v.split('/').pop()!;
+    if (!v) next[k] = null;
+    else if (re.test(v)) next[k] = v;
+    else bad.push(k.replace(/_/g, ' '));
+  }
+  const { error } = await db.from('settings').upsert({ id: 1, data: next, updated_at: new Date().toISOString() });
+  if (error) throw new Error(error.message);
+  refresh();
+  redirect(`/admin/marketing?${bad.length ? `bad=${encodeURIComponent(bad.join(', '))}` : 'saved=1'}`);
+}
 
 export async function saveSettings(fd: FormData) {
   const { db } = await requireAdmin();
@@ -166,13 +194,34 @@ export async function savePage(path: string, fd: FormData) {
   const content = { ...(data.content || {}) };
   if (Object.keys(edits).length) content[path] = edits; else delete content[path];
   data.content = content;
+  const slug = path === '/' ? 'home' : path === '*' ? 'global' : path.slice(1);
+
+  // URL handle (like Shopify): old address 301-redirects to the new one
+  if (path !== '/' && path !== '*') {
+    const { EDIT_PAGES } = await import('@/lib/edit-pages');
+    const urls: Record<string, string> = { ...(data.urls || {}) };
+    const handle = String(fd.get('seo_handle') ?? '').trim().toLowerCase()
+      .replace(/^https?:\/\/[^/]+/, '').replace(/[^a-z0-9/-]+/g, '-').replace(/-+/g, '-').replace(/\/+/g, '/').replace(/^[/-]+|[/-]+$/g, '');
+    const next = handle ? `/${handle}` : path;
+    if (next === path) delete urls[path];
+    else {
+      const reserved = /^\/(admin|api|_next|assets|fonts|js|careers\/|og\.png|icon|favicon|robots|sitemap)/;
+      const taken = EDIT_PAGES.some((p) => p.path === next) || Object.entries(urls).some(([k, v]) => k !== path && v === next);
+      if (reserved.test(next + '/') || taken || next.length > 80) redirect(`/admin/pages/${slug}?err=url`);
+      urls[path] = next;
+    }
+    data.urls = urls;
+    const hidden = new Set<string>(data.noindex || []);
+    if (fd.get('seo_noindex') === 'on') hidden.add(path); else hidden.delete(path);
+    data.noindex = [...hidden];
+  }
   const { error } = await db.from('settings').upsert({ id: 1, data, updated_at: new Date().toISOString() });
   if (error) throw new Error(error.message);
 
   if (path !== '*') {
     const title = String(fd.get('seo_title') || '').trim();
     const description = String(fd.get('seo_description') || '').trim();
-    let og = String(fd.get('seo_og') || '').trim();
+    let og = String(fd.get('seo_og') || '').trim(); if (og === '/og.png') og = '';
     const file = fd.get('seo_og__file');
     if (file instanceof File && file.size > 0) og = await upload(db, file, 'seo');
     const custom = (title && title !== page.seo.title) || (description && description !== page.seo.description) || og;
@@ -186,7 +235,6 @@ export async function savePage(path: string, fd: FormData) {
     } else await db.from('page_seo').delete().eq('path', path);
   }
   refresh();
-  const slug = path === '/' ? 'home' : path === '*' ? 'global' : path.slice(1);
   redirect(`/admin/pages/${slug}?saved=1`);
 }
 
@@ -201,4 +249,76 @@ export async function resetPage(path: string) {
   refresh();
   const slug = path === '/' ? 'home' : path === '*' ? 'global' : path.slice(1);
   redirect(`/admin/pages/${slug}?reset=1`);
+}
+
+/* ---------- Domain ---------- */
+const VERCEL_IPS = ['76.76.21.21', '216.198.79.1', '216.198.79.65'];
+async function dns(name: string, type: 'A' | 'CNAME') {
+  try {
+    const r = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(name)}&type=${type}`, { cache: 'no-store' });
+    const j = await r.json();
+    return ((j.Answer || []) as { type: number; data: string }[]).map((a) => a.data.replace(/\.$/, '').toLowerCase());
+  } catch { return []; }
+}
+export async function checkDomain(domain: string) {
+  await requireAdmin();
+  const d = domain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '');
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)) return { ok: false, domain: d, apex: [], www: [], apexOk: false, wwwOk: false };
+  const [apex, www] = await Promise.all([dns(d, 'A'), dns(`www.${d}`, 'CNAME')]);
+  const apexOk = apex.some((ip) => VERCEL_IPS.includes(ip));
+  const wwwOk = www.some((c) => /vercel-dns(-\d+)?\.com$/.test(c));
+  return { ok: true, domain: d, apex, www, apexOk, wwwOk };
+}
+
+export async function saveDomain(fd: FormData) {
+  const { db } = await requireAdmin();
+  const d = String(fd.get('domain') || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '');
+  const useWww = fd.get('www') === 'on';
+  const makePrimary = fd.get('primary') === 'on';
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)) redirect('/admin/domain?e=bad');
+  // Optional: add the domain to the Vercel project automatically when a token is configured
+  let vercel = 'manual';
+  const token = process.env.VERCEL_TOKEN, project = process.env.VERCEL_PROJECT_ID, team = process.env.VERCEL_TEAM_ID;
+  if (token && project) {
+    const q = team ? `?teamId=${team}` : '';
+    const add = (name: string, extra: Record<string, unknown> = {}) => fetch(`https://api.vercel.com/v10/projects/${project}/domains${q}`, {
+      method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ name, ...extra }),
+    }).then((r) => r.ok || r.status === 409);
+    const main = useWww ? `www.${d}` : d, other = useWww ? d : `www.${d}`;
+    const ok1 = await add(main);
+    const ok2 = await add(other, { redirect: main, redirectStatusCode: 308 });
+    vercel = ok1 && ok2 ? 'added' : 'failed';
+  }
+  const { data: cur } = await db.from('settings').select('data').eq('id', 1).maybeSingle();
+  const data: Record<string, any> = { ...(cur?.data || {}), domain: d, domain_www: useWww };
+  if (makePrimary) data.site_url = `https://${useWww ? 'www.' : ''}${d}`;
+  await db.from('settings').upsert({ id: 1, data, updated_at: new Date().toISOString() });
+  refresh();
+  redirect(`/admin/domain?saved=1&v=${vercel}${makePrimary ? '&p=1' : ''}`);
+}
+
+/* ---------- Media library ---------- */
+const MEDIA_FOLDERS = ['library', 'pages', 'projects', 'themes', 'reviews', 'brand', 'seo', 'insta_posts'];
+export async function listMedia(): Promise<import('@/lib/types').MediaFile[]> {
+  const { db } = await requireAdmin();
+  const lists = await Promise.all(MEDIA_FOLDERS.map(async (f) => {
+    const { data } = await db.storage.from('media').list(f, { limit: 1000, sortBy: { column: 'created_at', order: 'desc' } });
+    return (data || []).filter((x) => x.id && x.name !== '.emptyFolderPlaceholder').map((x) => {
+      const path = `${f}/${x.name}`;
+      return { path, url: db.storage.from('media').getPublicUrl(path).data.publicUrl, name: x.name.replace(/^\d+-[a-f0-9]{4,8}[-.]/, ''), size: Number((x.metadata as any)?.size || 0), created: x.created_at || '', folder: f };
+    });
+  }));
+  return lists.flat().sort((a, b) => (b.created > a.created ? 1 : -1));
+}
+export async function uploadMedia(fd: FormData): Promise<{ url?: string; error?: string }> {
+  const { db } = await requireAdmin();
+  const file = fd.get('file');
+  if (!(file instanceof File) || !file.size) return { error: 'No file' };
+  try { return { url: await upload(db, file, 'library') }; } catch (e) { return { error: (e as Error).message }; }
+}
+export async function deleteMedia(path: string) {
+  const { db } = await requireAdmin();
+  if (!MEDIA_FOLDERS.some((f) => path.startsWith(`${f}/`)) || path.includes('..')) return;
+  await db.storage.from('media').remove([path]);
+  revalidatePath('/admin/media');
 }

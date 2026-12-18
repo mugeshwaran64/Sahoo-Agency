@@ -13,7 +13,7 @@ const TAG: Record<string, string> = {
   div: 'Text', i: 'Label',
 };
 
-export default async function EditPageView({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ saved?: string; reset?: string }> }) {
+export default async function EditPageView({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ saved?: string; reset?: string; err?: string }> }) {
   const { slug } = await params; const sp = await searchParams;
   const path = slug === 'home' ? '/' : slug === 'global' ? '*' : `/${slug}`;
   const page = EDIT_PAGES.find((p) => p.path === path);
@@ -25,6 +25,9 @@ export default async function EditPageView({ params, searchParams }: { params: P
   ]);
   const edits = (((row?.data as any)?.content || {})[path] || {}) as Record<string, string>;
   const site = ((row?.data as any)?.site_url as string) || process.env.NEXT_PUBLIC_SITE_URL || '';
+  const urls = ((row?.data as any)?.urls || {}) as Record<string, string>;
+  const hidden = ((row?.data as any)?.noindex || []) as string[];
+  const live = urls[path] || path;
 
   const groups: EditorGroup[] = [];
   const add = (g: string) => { let x = groups.find((y) => y.name === g); if (!x) { x = { name: g, fields: [] }; groups.push(x); } return x; };
@@ -39,15 +42,17 @@ export default async function EditPageView({ params, searchParams }: { params: P
     <>
       <div className="ad-top">
         <div><Link href="/admin/pages" className="ad-back">← All pages</Link><h1>{page.label}</h1><p>{page.hint}</p></div>
-        {path !== '*' && <a className="btn ghost" href={path} target="_blank" rel="noopener">View page ↗</a>}
+        {path !== '*' && <a className="btn ghost" href={live} target="_blank" rel="noopener">View page ↗</a>}
       </div>
       {sp.saved && <div className="flash">Saved. The live page is updated now. Refresh it to see the changes.</div>}
+      {sp.err === 'url' && <div className="flash bad">That URL is already used by another page or is reserved. Pick a different one.</div>}
       {sp.reset && <div className="flash">All text and images on this page are back to the original.</div>}
       <PageEditor
         save={save} reset={reset} groups={groups} editedCount={Object.keys(edits).length}
         seo={path === '*' ? null : {
           title: (seo as any)?.title || '', description: (seo as any)?.description || '', og: (seo as any)?.og_image || '',
-          dTitle: page.seo.title, dDescription: page.seo.description, url: `${site.replace(/\/$/, '')}${path === '/' ? '' : path}`,
+          dTitle: page.seo.title, dDescription: page.seo.description, site: site.replace(/\/$/, '').replace(/^https?:\/\//, ''),
+          handle: path === '/' ? null : live.slice(1), dHandle: path.slice(1), noindex: hidden.includes(path),
         }}
       />
     </>

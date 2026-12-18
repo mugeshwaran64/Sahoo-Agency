@@ -1,4 +1,5 @@
 import type { Field } from '@/lib/admin-config';
+import { ImageField } from './Media';
 
 export default function FieldInput({ f, value }: { f: Field; value: any }) {
   const cls = `fld${f.wide || f.type === 'textarea' || f.type === 'stores' ? ' wide' : ''}`;
@@ -8,14 +9,7 @@ export default function FieldInput({ f, value }: { f: Field; value: any }) {
     return (
       <div className={cls}>
         <span>{f.label}</span>
-        <div className="img-f">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {value ? <img src={value} alt="" /> : <img src="/icon.svg" alt="" style={{ opacity: .25 }} />}
-          <div className="grow">
-            <input type="file" name={`${f.name}__file`} accept="image/*" />
-            <input name={f.name} defaultValue={value || ''} placeholder="…or paste an image URL" />
-          </div>
-        </div>
+        <ImageField name={f.name} value={value || ''} />
         {f.help && <small>{f.help}</small>}
       </div>
     );

@@ -325,8 +325,7 @@
     if (v('gtMsg')) lines.push('', v('gtMsg'));
     const payload = {name: v('gtName'), phone: v('gtPhone'), email: v('gtEmail'), service: v('gtNeed'), message: v('gtMsg'), page: location.pathname};
     fetch('/api/leads', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload), keepalive:true}).catch(() => {});
-    window.dataLayer && window.dataLayer.push({event:'generate_lead', service: payload.service});
-    window.fbq && window.fbq('track', 'Lead', {content_name: payload.service});
+    window.__lead && window.__lead(payload.service);
     window.open((window.__SAHOO__ && window.__SAHOO__.wa || '') + '?text=' + encodeURIComponent(lines.join('\n')), '_blank', 'noopener');
   });
 

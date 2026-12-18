@@ -25,9 +25,14 @@ const settingsRow = cache(async (): Promise<Record<string, any> | null> => {
 export const getSettings = cache(async (): Promise<Settings> => {
   const row = await settingsRow();
   if (!row) return seedSettings;
-  const { content: _content, ...rest } = row; // eslint-disable-line @typescript-eslint/no-unused-vars
+  const { content: _c, urls: _u, noindex: _n, ...rest } = row; // eslint-disable-line @typescript-eslint/no-unused-vars
   return sanitize({ ...seedSettings, ...(rest as Partial<Settings>) });
 });
+
+/** Custom page URLs (Dashboard -> Pages -> URL handle): original path -> public path. */
+export const getUrlMap = cache(async (): Promise<Record<string, string>> => ((await settingsRow())?.urls || {}) as Record<string, string>);
+/** Pages hidden from Google (noindex). */
+export const getNoindex = cache(async (): Promise<string[]> => ((await settingsRow())?.noindex || []) as string[]);
 
 /** Text/image edits made in Dashboard -> Pages, for one page path ('*' = header & footer). */
 export const getEdits = cache(async (path: string): Promise<Edits> => {
@@ -44,6 +49,11 @@ function sanitize(s: Settings): Settings {
     ga_id: ok(s.ga_id, /^G-[A-Z0-9]{4,16}$/),
     gtm_id: ok(s.gtm_id, /^GTM-[A-Z0-9]{4,12}$/),
     meta_pixel_id: ok(s.meta_pixel_id, /^\d{8,20}$/),
+    bing_verification: ok(s.bing_verification ?? null, /^[A-Za-z0-9]{16,64}$/),
+    fb_domain_verification: ok(s.fb_domain_verification ?? null, /^[a-z0-9]{20,40}$/),
+    clarity_id: ok(s.clarity_id ?? null, /^[a-z0-9]{6,14}$/),
+    gads_id: ok(s.gads_id ?? null, /^AW-\d{6,14}$/),
+    gads_lead_label: ok(s.gads_lead_label ?? null, /^[A-Za-z0-9_-]{6,40}$/),
     gsc_verification: ok(s.gsc_verification, /^[A-Za-z0-9_-]{10,100}$/),
     whatsapp: (s.whatsapp || seedSettings.whatsapp).replace(/\D/g, '') || seedSettings.whatsapp,
     site_url: /^https?:\/\//.test(s.site_url || '') ? s.site_url.replace(/\/$/, '') : seedSettings.site_url,

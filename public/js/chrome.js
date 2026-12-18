@@ -121,4 +121,16 @@
     window.gtag && window.gtag('event', ev, {link_url: h});
     window.fbq && window.fbq('track', 'Contact', {method: ev});
   });
+
+  /* ---- Lead conversion: GA4 key event, Google Ads conversion, Meta Lead ---- */
+  window.__lead = service => {
+    const b = window.__SAHOO__ || {};
+    window.dataLayer && window.dataLayer.push({event: 'generate_lead', service});
+    if (window.gtag){
+      window.gtag('event', 'generate_lead', {service, page: location.pathname});
+      if (b.ads) window.gtag('event', 'conversion', {send_to: b.ads});
+    }
+    window.fbq && window.fbq('track', 'Lead', {content_name: service});
+    window.clarity && window.clarity('event', 'lead');
+  };
 })();

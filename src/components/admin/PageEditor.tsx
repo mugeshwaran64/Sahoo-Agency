@@ -1,10 +1,11 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { useFormStatus } from 'react-dom';
+import { ImageField } from './Media';
 
 export type EditorField = { key: string; label: string; kind: 'text' | 'image'; dflt: string; value: string; long: boolean };
 export type EditorGroup = { name: string; fields: EditorField[] };
-type Seo = { title: string; description: string; og: string; dTitle: string; dDescription: string; url: string };
+type Seo = { title: string; description: string; og: string; dTitle: string; dDescription: string; site: string; handle: string | null; dHandle: string; noindex: boolean };
 
 function SaveBtn() {
   const { pending } = useFormStatus();
@@ -24,6 +25,8 @@ export default function PageEditor({ save, reset, groups, seo, editedCount }: {
   const [title, setTitle] = useState(seo?.title || seo?.dTitle || '');
   const [desc, setDesc] = useState(seo?.description || seo?.dDescription || '');
   const [dirty, setDirty] = useState(false);
+  const [handle, setHandle] = useState(seo?.handle ?? '');
+  const cleanHandle = handle.toLowerCase().replace(/[^a-z0-9/-]+/g, '-').replace(/-+/g, '-').replace(/^[/-]+|[/-]+$/g, '');
   const [onlyEdited, setOnlyEdited] = useState(false);
 
   const dflt = useMemo(() => Object.fromEntries(groups.flatMap((g) => g.fields.map((f) => [f.key, f.dflt]))), [groups]);
@@ -48,17 +51,20 @@ export default function PageEditor({ save, reset, groups, seo, editedCount }: {
               <input name="seo_title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={seo.dTitle} /></label>
             <label className="fld"><span>Meta description <Count n={desc.length} min={110} max={160} /></span>
               <textarea name="seo_description" rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={seo.dDescription} /></label>
+            {seo.handle !== null && (
+              <label className="fld"><span>URL handle {cleanHandle !== seo.dHandle && cleanHandle && <em className="cnt warn">old URL redirects here (301)</em>}</span>
+                <div className="pe-url"><span>{seo.site}/</span><input name="seo_handle" value={handle} onChange={(e) => setHandle(e.target.value)} placeholder={seo.dHandle} spellCheck={false} /></div>
+                <small>Short, lowercase, words joined with - (e.g. shopify-development-services). Changing it keeps your Google ranking: the old link redirects automatically.</small>
+              </label>
+            )}
+            <label className="chk pe-noindex"><input type="checkbox" name="seo_noindex" defaultChecked={seo.noindex} /> Hide this page from Google (noindex)</label>
             <div className="fld"><span>Share image (1200×630)</span>
-              <div className="img-f">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={seo.og || '/og.png'} alt="" />
-                <div className="grow"><input type="file" name="seo_og__file" accept="image/*" /><input name="seo_og" defaultValue={seo.og} placeholder="…or paste an image URL (empty = site default)" /></div>
-              </div>
+              <ImageField name="seo_og" value={seo.og} fallback="/og.png" />
             </div>
           </div>
           <div className="serp" aria-label="Google preview">
             <small>Google preview</small>
-            <div className="serp-url">{seo.url.replace(/^https?:\/\//, '')}</div>
+            <div className="serp-url">{seo.site}{seo.handle === null ? '' : ` › ${(cleanHandle || seo.dHandle).split('/').join(' › ')}`}</div>
             <div className="serp-t">{(title || seo.dTitle).slice(0, 65)}{(title || seo.dTitle).length > 65 ? '…' : ''}</div>
             <div className="serp-d">{(desc || seo.dDescription).slice(0, 160)}{(desc || seo.dDescription).length > 160 ? '…' : ''}</div>
           </div>
@@ -83,14 +89,7 @@ export default function PageEditor({ save, reset, groups, seo, editedCount }: {
                   <div className="pe-f-h"><span>{f.label}</span>
                     {ed && <button type="button" className="pe-reset" onClick={() => set(f.key, f.dflt)}>Undo</button>}</div>
                   {f.kind === 'image' ? (
-                    <div className="img-f">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={vals[f.key] || f.dflt} alt="" />
-                      <div className="grow">
-                        <input type="file" name={`f:${f.key}__file`} accept="image/*" />
-                        <input name={`f:${f.key}`} value={vals[f.key]} onChange={(e) => set(f.key, e.target.value)} />
-                      </div>
-                    </div>
+                    <ImageField name={`f:${f.key}`} value={vals[f.key]} fallback={f.dflt} onChange={(v) => set(f.key, v)} />
                   ) : f.long || (vals[f.key] || '').length > 90 ? (
                     <textarea name={`f:${f.key}`} rows={Math.min(8, Math.max(2, Math.ceil((vals[f.key] || '').length / 80) + (vals[f.key] || '').split('\n').length - 1))} value={vals[f.key]} onChange={(e) => set(f.key, e.target.value)} />
                   ) : (

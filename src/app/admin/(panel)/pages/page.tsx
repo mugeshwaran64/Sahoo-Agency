@@ -11,6 +11,8 @@ export default async function PagesList() {
   ]);
   const content = ((row?.data as any)?.content || {}) as Record<string, Record<string, string>>;
   const custom = new Set((seo || []).map((r: any) => r.path));
+  const urls = ((row?.data as any)?.urls || {}) as Record<string, string>;
+  const hidden = ((row?.data as any)?.noindex || []) as string[];
 
   return (
     <>
@@ -23,12 +25,13 @@ export default async function PagesList() {
             <Link key={p.path} href={`/admin/pages/${slugOf(p.path)}`} className="card pg-card">
               <div className="pg-card-h">
                 <b>{p.label}</b>
-                <span className="pg-path">{p.path === '*' ? 'Every page' : p.path}</span>
+                <span className="pg-path">{p.path === '*' ? 'Every page' : urls[p.path] || p.path}</span>
               </div>
               <small>{p.hint}</small>
               <div className="pg-card-f">
                 {total > 0 && <span className={`pill ${edited ? 'on' : ''}`}>{edited ? `${edited} edited` : `${total} fields`}</span>}
                 {p.path !== '*' && <span className={`pill ${custom.has(p.path) ? 'on' : ''}`}>{custom.has(p.path) ? 'Custom SEO' : 'Default SEO'}</span>}
+                {hidden.includes(p.path) && <span className="pill">Hidden from Google</span>}
                 <span className="pg-go">Edit →</span>
               </div>
             </Link>

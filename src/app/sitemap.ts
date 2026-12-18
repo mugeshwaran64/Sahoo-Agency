@@ -1,10 +1,10 @@
 import type { MetadataRoute } from 'next';
-import { getJobs, getSettings } from '@/lib/data';
+import { getJobs, getNoindex, getSettings, getUrlMap } from '@/lib/data';
 
 export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [s, jobs] = await Promise.all([getSettings(), getJobs()]);
+  const [s, jobs, urls, hidden] = await Promise.all([getSettings(), getJobs(), getUrlMap(), getNoindex()]);
   const base = s.site_url.replace(/\/$/, '');
   const now = new Date();
   const pages: [string, number, MetadataRoute.Sitemap[number]['changeFrequency']][] = [
@@ -12,7 +12,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ['/stack', 0.7, 'monthly'], ['/about', 0.6, 'monthly'], ['/careers', 0.5, 'weekly'], ['/privacy', 0.2, 'yearly'], ['/terms', 0.2, 'yearly'],
   ];
   return [
-    ...pages.map(([p, priority, changeFrequency]) => ({ url: `${base}${p}`, lastModified: now, changeFrequency, priority })),
+    ...pages.filter(([p]) => !hidden.includes(p)).map(([p, priority, changeFrequency]) => ({ url: `${base}${p === '/' ? '' : urls[p] || p}`, lastModified: now, changeFrequency, priority })),
     ...jobs.map((j) => ({ url: `${base}/careers/${j.slug}`, lastModified: now, changeFrequency: 'weekly' as const, priority: 0.4 })),
   ];
 }

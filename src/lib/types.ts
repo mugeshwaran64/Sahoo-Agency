@@ -19,6 +19,11 @@ export type Settings = {
   behance: string | null;
   facebook?: string | null;
   youtube?: string | null;
+  bing_verification?: string | null;
+  fb_domain_verification?: string | null;
+  clarity_id?: string | null;
+  gads_id?: string | null; // AW-XXXXXXXXX
+  gads_lead_label?: string | null;
 };
 
 export type Project = {
@@ -106,3 +111,5 @@ export type Application = {
   message: string | null;
   status: 'new' | 'shortlisted' | 'rejected' | 'hired';
 };
+
+export type MediaFile = { path: string; url: string; name: string; size: number; created: string; folder: string };
